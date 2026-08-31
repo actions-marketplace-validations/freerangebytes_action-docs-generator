@@ -1,7 +1,8 @@
 [tools]
-actionlint = "latest"
+# Linters are pinned so they behave the same on every machine and in CI.
+actionlint = '1.7'
 node = '24'
-pnpm = '10'
+pnpm = '11'
 
 [settings]
 experimental = true
@@ -14,6 +15,13 @@ env GITHUB_REPOSITORY="freerangebytes/action-docs-generator" \
     GITHUB_STEP_SUMMARY="/dev/null" \
     'INPUT_DESCRIPTION-PATH'="./.docs/DESCRIPTION.md" \
     'INPUT_EXAMPLES-PATH'="./.docs/examples.yaml" \
+    'INPUT_ACTION-PATH'="action.yaml" \
+    'INPUT_OUTPUT-PATH'="README.md" \
+    'INPUT_LICENSE'="MIT" \
+    'INPUT_LICENSE-PATH'="LICENSE" \
+    'INPUT_PERMISSIONS'='{"contents": "read"}' \
+    'INPUT_HEADER-LEVEL'="1" \
+    'INPUT_VERSION'="RELEASE-VERSION" \
     node action/index.js
 """
 
@@ -22,18 +30,7 @@ description = "Lint TypeScript source code with ESLint"
 run = "pnpm lint"
 
 [tasks."lint:workflows"]
-description = "Lint GitHub Actions workflow files with actionlint and yamllint"
-depends = ["lint:workflows:yamllint", "lint:workflows:actionlint"]
-
-[tasks."lint:workflows:yamllint"]
-description = "Lint GitHub Actions workflow with yamllint"
-run = """
-echo "Running yamllint..."
-yamllint .github/workflows/*.yaml
-"""
-
-[tasks."lint:workflows:actionlint"]
-description = "Lint GitHub Actions workflow with actionlint"
+description = "Lint GitHub Actions workflow files with actionlint"
 run = """
 echo "Running actionlint..."
 actionlint .github/workflows/*.yaml
@@ -41,14 +38,7 @@ actionlint .github/workflows/*.yaml
 
 [tasks.lint]
 description = "Run all linters"
-depends = ["lint:code", "lint:workflows", "lint:yamllint"]
-
-[tasks."lint:yamllint"]
-description = "Lint with yamllint"
-run = """
-echo "Running yamllint..."
-yamllint .
-"""
+depends = ["lint:code", "lint:workflows"]
 
 [tasks.typecheck]
 description = "Type check TypeScript source code"

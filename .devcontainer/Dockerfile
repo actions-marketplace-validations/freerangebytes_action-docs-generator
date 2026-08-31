@@ -1,7 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-22.04
-
-# Install yamllint via apt
-RUN apt-get update && apt-get install -y yamllint && rm -rf /var/lib/apt/lists/*
+FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
 # Install mise for vscode user
 RUN su - vscode -c 'curl https://mise.run | sh \

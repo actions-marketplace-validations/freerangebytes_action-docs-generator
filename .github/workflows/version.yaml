@@ -22,105 +22,47 @@ jobs:
             current: ${{ steps.version.outputs.current }}
         steps:
             - name: Checkout code
-              uses: actions/checkout@v6
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
               with:
                   fetch-depth: 0
+                  persist-credentials: false
 
             - name: Install svu
-              uses: freerangebytes/setup-svu@v0.2.0
+              uses: freerangebytes/setup-svu@3dcc2ead4b6be1287f9bfe2ac4764a826c110a4f  # v0.2.1
 
             - name: Calculate next version
               id: version
               run: |
                   CURRENT=$(svu current || echo "v0.0.0")
-                  NEXT=$(svu next)
+
+                  # `--v0` caps a breaking change at a minor bump while the
+                  # current version is still v0, so `feat!:` gives v0.x.0
+                  # rather than jumping to v1.0.0. It is a no-op from v1.0.0
+                  # onward, where breaking changes bump major as usual.
+                  NEXT=$(svu next --v0)
 
                   echo "Current: $CURRENT"
                   echo "Next: $NEXT"
                   echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
                   echo "version=$NEXT" >> "$GITHUB_OUTPUT"
 
-    update-readme:
-        name: Update README with new version
-        runs-on: ubuntu-latest
-        needs: calculate-version
-        if: needs.calculate-version.outputs.version != needs.calculate-version.outputs.current
-        outputs:
-            sha: ${{ steps.sha.outputs.sha }}
-        steps:
-            - name: Generate GitHub App token
-              id: app-token
-              uses: actions/create-github-app-token@v3
-              with:
-                  app-id: ${{ vars.HENRIETTA_APP_ID }}
-                  private-key: ${{ secrets.HENRIETTA_PRIVATE_KEY }}
-
-            - name: Checkout code
-              uses: actions/checkout@v6
-              with:
-                  fetch-depth: 1
-                  token: ${{ steps.app-token.outputs.token }}
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v6.4.0
-              with:
-                  node-version: 24
-
-            - name: Setup pnpm
-              uses: pnpm/action-setup@v5
-
-            - name: Install dependencies
-              run: pnpm install --frozen-lockfile
-
-            - name: Build and package action
-              run: pnpm build && pnpm package
-
-            - name: Generate README with new version
-              uses: ./
-              with:
-                  examples-path: .docs/examples.yaml
-                  version: ${{ needs.calculate-version.outputs.version }}
-
-            - name: Commit and push README
-              uses: nick-fields/retry@v4
-              env:
-                  VERSION: ${{ needs.calculate-version.outputs.version }}
-              with:
-                  timeout_minutes: 5
-                  max_attempts: 3
-                  retry_wait_seconds: 10
-                  command: |
-                      git add README.md
-                      if git diff --staged --quiet; then
-                        echo "No README changes to commit"
-                        exit 0
-                      fi
-
-                      git config user.name "henrietta-the-hen[bot]"
-                      git config user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
-                      git commit -m "docs: update README for $VERSION"
-                      git pull --rebase
-                      git push
-
-            - name: Output commit SHA
-              id: sha
-              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
     tag:
         name: Create Tag and Release
         runs-on: ubuntu-latest
-        needs: [calculate-version, update-readme]
-        if: always()
+        needs: [calculate-version]
+        if: needs.calculate-version.outputs.version != needs.calculate-version.outputs.current
         permissions:
             contents: write
         steps:
             - name: Checkout code
-              uses: actions/checkout@v6
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+              with:
+                  persist-credentials: false
 
             - name: Create Tag and Release
               id: release
-              uses: freerangebytes/auto-tag-and-release@v0.3.0
+              uses: freerangebytes/auto-tag-and-release@723446276a78277e0971bad96fc7f141c5290df4  # v0.3.1
               with:
                   version: ${{ needs.calculate-version.outputs.version }}
                   previous-version: ${{ needs.calculate-version.outputs.current }}
-                  ref: ${{ needs.update-readme.outputs.sha || github.sha }}
+                  ref: ${{ github.sha }}
